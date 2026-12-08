@@ -1,22 +1,17 @@
-# Core Streamlit application framework
-streamlit
+# App
+streamlit>=1.50
+pandas>=2.0
+requests>=2.31
+altair>=5.0
 
-# Data handling and processing
-pandas
-requests
+# LLM (OpenAI SDK v1+ client API)
+openai>=1.40
 
-# Hugging Face model support
-transformers
-sentencepiece  # Often required by tokenizers
+# Crop disease detector (CPU inference is enough)
+torch>=2.1
+torchvision>=0.16
+timm>=0.9
+Pillow>=10.0
 
-# Image model support
-timm
-
-# Image processing
-Pillow
-
-# PyTorch for model inference
-# NOTE: For GPU support, visit https://pytorch.org/get-started/locally/
-# and install the version that matches your CUDA setup.
-torch
-torchvision
+# Tests
+pytest>=7.4

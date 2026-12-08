@@ -1,14 +1,12 @@
-# pages/1_AI_Assistant.py
 import streamlit as st
-import openai
-from datetime import datetime
 
-# ---------------- CONFIG ----------------
-OPENAI_API_KEY = ""
-OPENAI_MODEL = "gpt-4o-mini"  # Cost-effective model for farming queries
-# ----------------------------------------
+from utils.llm import chat, llm_available
 
-# System prompt with strict farming focus
+st.set_page_config(page_title="FarmSathi - AI Farming Assistant", page_icon="🌾", layout="centered")
+
+# Only the last N messages are sent to the model, to keep cost and latency bounded
+MAX_HISTORY = 12
+
 SYSTEM_PROMPT = """You are FarmSathi (Farm Friend), an expert agricultural assistant designed to help farmers with their farming-related queries. You provide practical, actionable advice based on scientific agricultural knowledge.
 
 STRICT GUIDELINES:
@@ -52,250 +50,89 @@ STRICT GUIDELINES:
 
 Remember: You are a helpful farming companion, not a general-purpose AI. Stay focused on agriculture!"""
 
-def initialize_session():
-    """Initialize session state for chat history"""
-    if "messages" not in st.session_state:
-        st.session_state.messages = []
-    if "chat_started" not in st.session_state:
-        st.session_state.chat_started = False
+QUICK_QUESTIONS = {
+    "🌾 Best crops for winter?": "What are the best crops to grow in winter in North India?",
+    "🐛 Organic pest control?": "How can I control pests organically without chemicals?",
+}
 
-def get_ai_response(user_message, conversation_history):
-    """Get response from OpenAI with conversation context"""
-    try:
-        # Build messages array with full conversation history
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-        
-        # Add conversation history
-        for msg in conversation_history:
-            messages.append({
-                "role": msg["role"],
-                "content": msg["content"]
-            })
-        
-        # Add current user message
-        messages.append({"role": "user", "content": user_message})
-        
-        # Call OpenAI API
-        response = openai.ChatCompletion.create(
-            model=OPENAI_MODEL,
-            messages=messages,
-            max_tokens=800,
-            temperature=0.7,
-        )
-        
-        return response["choices"][0]["message"]["content"]
-    
-    except Exception as e:
-        return f"❌ Error connecting to AI service: {str(e)}\nPlease check your API key and try again."
 
-def main():
-    # Page config
-    st.set_page_config(
-        page_title="FarmSathi - AI Farming Assistant",
-        page_icon="🌾",
-        layout="centered"
+def _queue_prompt(text: str) -> None:
+    """Button callback: remember the question, the main flow picks it up on rerun."""
+    st.session_state.pending_prompt = text
+
+
+def _clear_chat() -> None:
+    st.session_state.messages = []
+
+
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+
+# ---------------- Header ----------------
+st.title("🌾 FarmSathi - Your AI Farming Assistant")
+st.markdown("*Ask me anything about farming, crops, soil, pests, irrigation, and more!*")
+st.markdown("*मुझसे खेती, फसलों, मिट्टी, कीटों, सिंचाई और अन्य कृषि विषयों के बारे में पूछें!*")
+
+# ---------------- Sidebar ----------------
+with st.sidebar:
+    st.header("📋 Quick Guide")
+    st.markdown(
+        """
+**Ask me about:**
+- 🌱 Crop cultivation
+- 🪴 Soil & fertilizers
+- 🐛 Pest control
+- 💧 Irrigation tips
+- 🌦️ Seasonal planning
+- 📦 Storage & selling
+- 🏛️ Govt. schemes
+
+**भाषा / Language:** English, हिंदी, Hinglish
+"""
     )
-    
-    # Custom CSS for farming theme
-    st.markdown("""
-        <style>
-        .main {
-            background-color: #f5f7f5;
-        }
-        .stButton>button {
-            background-color: #4CAF50;
-            color: white;
-            border-radius: 8px;
-            border: none;
-            padding: 8px 16px;
-            font-weight: 500;
-        }
-        .stButton>button:hover {
-            background-color: #45a049;
-        }
-        .chat-message {
-            padding: 12px;
-            border-radius: 8px;
-            margin-bottom: 10px;
-            color: #1e1e1e;
-        }
-        .user-message {
-            background-color: #e8f5e9;
-            border-left: 4px solid #4CAF50;
-        }
-        .assistant-message {
-            background-color: #ffffff;
-            border-left: 4px solid #FF9800;
-            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
-        }
-        </style>
-    """, unsafe_allow_html=True)
-    
-    # Initialize session
-    initialize_session()
-    
-    # Header
-    st.title("🌾 FarmSathi - Your AI Farming Assistant")
-    st.markdown("*Ask me anything about farming, crops, soil, pests, irrigation, and more!*")
-    st.markdown("*मुझसे खेती, फसलों, मिट्टी, कीटों, सिंचाई और अन्य कृषि विषयों के बारे में पूछें!*")
-    
-    # Check API key
-    if not OPENAI_API_KEY or OPENAI_API_KEY == "":
-        st.error("⚠️ **API Key Not Set**")
-        st.info("Please add your OpenAI API key in the code to use this assistant.")
-        st.code('OPENAI_API_KEY = "your-api-key-here"', language="python")
-        st.stop()
-    
-    openai.api_key = OPENAI_API_KEY
-    
-    # Sidebar with info and quick tips
-    with st.sidebar:
-        st.header("📋 Quick Guide")
-        st.markdown("""
-        **Ask me about:**
-        - 🌱 Crop cultivation
-        - 🪴 Soil & fertilizers
-        - 🐛 Pest control
-        - 💧 Irrigation tips
-        - 🌦️ Seasonal planning
-        - 📦 Storage & selling
-        - 🏛️ Govt. schemes
-        
-        **भाषा / Language:**
-        - English ✅
-        - हिंदी ✅
-        - Hinglish ✅
-        """)
-        
-        st.divider()
-        
-        if st.button("🔄 Clear Conversation"):
-            st.session_state.messages = []
-            st.session_state.chat_started = False
-            st.rerun()
-        
-        st.divider()
-        st.caption(f"💬 Messages: {len(st.session_state.messages)}")
-    
-    # Welcome message for new users
-    if not st.session_state.chat_started:
-        st.info("👋 **Welcome!** I'm FarmSathi, your farming assistant. Ask me any agriculture-related question!")
-        
-        # Quick start examples
-        st.markdown("**Try asking:**")
-        col1, col2 = st.columns(2)
-        
-        with col1:
-            if st.button("🌾 Best crops for winter?"):
-                st.session_state.chat_started = True
-                user_msg = "What are the best crops to grow in winter in North India?"
-                
-                # Add user message
-                st.session_state.messages.append({
-                    "role": "user",
-                    "content": user_msg,
-                    "timestamp": datetime.now()
-                })
-                
-                # Get AI response
-                with st.spinner("🤔 Thinking..."):
-                    ai_response = get_ai_response(user_msg, st.session_state.messages[:-1])
-                
-                # Add assistant response
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": ai_response,
-                    "timestamp": datetime.now()
-                })
-                st.rerun()
-        
-        with col2:
-            if st.button("🐛 Organic pest control?"):
-                st.session_state.chat_started = True
-                user_msg = "How can I control pests organically without chemicals?"
-                
-                # Add user message
-                st.session_state.messages.append({
-                    "role": "user",
-                    "content": user_msg,
-                    "timestamp": datetime.now()
-                })
-                
-                # Get AI response
-                with st.spinner("🤔 Thinking..."):
-                    ai_response = get_ai_response(user_msg, st.session_state.messages[:-1])
-                
-                # Add assistant response
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": ai_response,
-                    "timestamp": datetime.now()
-                })
-                st.rerun()
-    
-    # Display chat history
-    for message in st.session_state.messages:
-        if message["role"] == "user":
-            with st.container():
-                st.markdown(f"""
-                <div class="chat-message user-message">
-                    <strong>🧑‍🌾 You:</strong><br>{message["content"]}
-                </div>
-                """, unsafe_allow_html=True)
-        else:
-            with st.container():
-                st.markdown(f"""
-                <div class="chat-message assistant-message">
-                    <strong>🌾 FarmSathi:</strong><br>{message["content"]}
-                </div>
-                """, unsafe_allow_html=True)
-    
-    # Chat input
     st.divider()
-    
-    # Use columns for better layout
-    col1, col2 = st.columns([5, 1])
-    
-    with col1:
-        user_input = st.text_input(
-            "Ask your farming question:",
-            placeholder="e.g., How to improve soil fertility? / मिट्टी की उर्वरता कैसे बढ़ाएं?",
-            key="user_input",
-            label_visibility="collapsed"
-        )
-    
-    with col2:
-        send_button = st.button("Send 📤", use_container_width=True)
-    
-    # Process user input
-    if send_button and user_input.strip():
-        st.session_state.chat_started = True
-        
-        # Add user message to history
-        st.session_state.messages.append({
-            "role": "user",
-            "content": user_input,
-            "timestamp": datetime.now()
-        })
-        
-        # Show loading spinner
-        with st.spinner("🤔 Thinking..."):
-            # Get AI response
-            ai_response = get_ai_response(user_input, st.session_state.messages[:-1])
-        
-        # Add assistant response to history
-        st.session_state.messages.append({
-            "role": "assistant",
-            "content": ai_response,
-            "timestamp": datetime.now()
-        })
-        
-        # Rerun to display new messages
-        st.rerun()
-    
-    # Footer
-    st.divider()
-    st.caption("💡 Tip: Always consult local agricultural experts for region-specific advice and serious crop issues.")
+    st.button("🔄 Clear Conversation", on_click=_clear_chat)
+    st.caption(f"💬 Messages: {len(st.session_state.messages)}")
 
-if __name__ == "__main__":
-    main()
+api_ready = llm_available()
+if not api_ready:
+    st.warning(
+        "**AI is disabled: no API key found.** Add `OPENAI_API_KEY` to "
+        "`.streamlit/secrets.toml` (see `secrets.toml.example`) or set it as an environment variable."
+    )
+
+# ---------------- Quick-start buttons (only on empty chat) ----------------
+if not st.session_state.messages:
+    st.info("👋 **Welcome!** I'm FarmSathi. Ask me any agriculture-related question.")
+    cols = st.columns(len(QUICK_QUESTIONS))
+    for col, (label, question) in zip(cols, QUICK_QUESTIONS.items()):
+        col.button(label, on_click=_queue_prompt, args=(question,), disabled=not api_ready, width="stretch")
+
+# ---------------- Chat history ----------------
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"], avatar="🧑‍🌾" if msg["role"] == "user" else "🌾"):
+        st.markdown(msg["content"])
+
+# ---------------- New input ----------------
+typed = st.chat_input("Ask your farming question / अपना सवाल पूछें", disabled=not api_ready)
+prompt = typed or st.session_state.pop("pending_prompt", None)
+
+if prompt and prompt.strip():
+    with st.chat_message("user", avatar="🧑‍🌾"):
+        st.markdown(prompt)
+
+    history = st.session_state.messages[-MAX_HISTORY:]
+    api_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+    api_messages += [{"role": m["role"], "content": m["content"]} for m in history]
+    api_messages.append({"role": "user", "content": prompt})
+
+    with st.chat_message("assistant", avatar="🌾"):
+        with st.spinner("🤔 Thinking..."):
+            answer = chat(api_messages, max_tokens=800, temperature=0.5)
+        st.markdown(answer)
+
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    st.session_state.messages.append({"role": "assistant", "content": answer})
+
+st.divider()
+st.caption("💡 Always consult local agricultural experts for region-specific advice and serious crop issues.")
