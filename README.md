@@ -28,7 +28,7 @@ A Streamlit app that puts four things a farmer checks most in one place: **what 
 │   ├── weather.py           # Open-Meteo client, parsing, alert/advisory rules
 │   └── market.py            # CSV loading/cleaning, aggregations
 ├── data/market_prices.csv   # Single-day mandi price snapshot (₹/quintal)
-├── models/                  # Put the .pth weights here (not in git)
+├── models/                  # Put the .pth weights here 
 ├── training/                # Colab export of the CNN training pipeline
 ├── tests/                   # pytest suite
 ├── .streamlit/secrets.toml.example
@@ -63,7 +63,7 @@ Weather and Market Price need **no key** and work immediately.
 
 ### Model weights
 
-The trained weights (`EfficientNetV2-Small_best_model.pth`) are **not stored in the repo** (too large). To enable the Detector, place the file at:
+The trained weights (`EfficientNetV2-Small_best_model.pth`) are now stored in the repo. To enable the Detector, check if models weights are there if not place the file at:
 
 ```
 models/EfficientNetV2-Small_best_model.pth
